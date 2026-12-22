@@ -203,7 +203,7 @@ footer{color:var(--mute);font-size:14px;text-align:center;padding:24px 16px 40px
 </div>
 </section>
 </main>
-<footer>El sorteo se guarda en una base de datos privada a la que solo accede quien lo organiza, así que puedes abrirlo desde cualquier dispositivo con tu cuenta. Además, cada enlace lleva dentro, cifrado, lo que le tocó a esa persona. Si repites el sorteo, los enlaces anteriores dejan de servir y hay que enviar los nuevos.</footer>
+<footer>Cada enlace lleva dentro, mezclado, lo que le tocó a esa persona: no depende de que nada quede guardado en este celular. Tu lista de participantes se guarda en este navegador. Si repites el sorteo, los enlaces viejos siguen mostrando el sorteo anterior: pide a todos que los borren.</footer>
 </div>
 
 <dialog id="dlg"><div id="dlg-body"></div></dialog>
@@ -452,10 +452,10 @@ $('pairs').addEventListener('click',e=>{const i=e.target.closest('[data-ex]')?.d
 $('i-budget').addEventListener('input',e=>{S.budget=e.target.value;render()});
 $('i-date').addEventListener('change',e=>{S.date=e.target.value;render()});
 $('b-draw').addEventListener('click',()=>{
-  if(S.draw)confirmBox('¿Repetir el sorteo?','Ya hay un sorteo. Si sorteas otra vez, los enlaces enviados dejan de valer y hay que mandar los nuevos a todos.','Sortear otra vez',draw);
+  if(S.draw)confirmBox('¿Repetir el sorteo?','Ya hay un sorteo. Si sorteas otra vez, los enlaces viejos siguen abriendo el sorteo anterior: avisa a todos que los borren y manda los nuevos.','Sortear otra vez',draw);
   else draw();
 });
-$('b-redraw').addEventListener('click',()=>confirmBox('¿Repetir el sorteo?','Los enlaces enviados dejan de valer y hay que mandar los nuevos a todos.','Sortear otra vez',()=>{if(!draw())view('setup')}));
+$('b-redraw').addEventListener('click',()=>confirmBox('¿Repetir el sorteo?','Los enlaces viejos siguen abriendo el sorteo anterior: avisa a todos que los borren y manda los nuevos.','Sortear otra vez',()=>{if(!draw())view('setup')}));
 $('b-reset').addEventListener('click',()=>confirmBox('¿Empezar de cero?','Se borran participantes, parejas y sorteo de este celular. Los enlaces ya enviados siguen funcionando.','Borrar todo',()=>{S={people:[],excl:[],budget:'',date:'',draw:null,sent:{}};render();view('setup')}));
 $('sends').addEventListener('click',async e=>{
   const w=e.target.closest('[data-sent]');
