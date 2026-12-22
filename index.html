@@ -61,6 +61,7 @@ ul.people li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px
 .send .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:end}
 .send.done{opacity:.65}
 .send small{display:block;color:var(--mute);font-weight:700;font-size:13px}
+.send small.ok{color:var(--pine);font-size:14px}
 @media(max-width:560px){.send{grid-template-columns:auto minmax(0,1fr)}.send .acts{grid-column:1/-1;justify-content:start}}
 .bar{height:12px;background:var(--card);border-radius:99px;overflow:hidden;margin-top:10px}
 .bar i{display:block;height:100%;background:var(--pine);border-radius:99px}
@@ -211,6 +212,11 @@ footer{color:var(--mute);font-size:14px;text-align:center;padding:24px 16px 40px
 <script>
 {
 const KEY='amigo-invisible-v2';
+/* Aviso de «ya lo vio»: completar con los datos de Firebase (Configuración del proyecto → Tus apps → firebaseConfig) */
+const FIREBASE={apiKey:'',projectId:''};
+const FB=!!(FIREBASE.apiKey&&FIREBASE.projectId);
+const fbUrl=path=>`https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/${path}?key=${FIREBASE.apiKey}`;
+const rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
 const COLORS=['#b3141c','#1f6b45','#d97706','#7c3aed','#0e7490','#be185d','#4d7c0f','#9a3412'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -302,10 +308,14 @@ function render(){
   if(document.activeElement!==$('i-budget'))$('i-budget').value=S.budget||'';
   $('i-date').value=S.date||'';
   const sent=S.draw?S.people.filter(p=>S.sent[p.id]).length:0;
+  const seenOf=p=>!!(S.seen&&S.tok&&S.seen[S.tok[p.id]]);
+  const seenN=S.draw?S.people.filter(seenOf).length:0;
+  const track=FB&&S.sid;
   $('nodraw').hidden=!!S.draw;
   $('prog').style.width=S.draw&&n?(sent/n*100)+'%':'0';
-  $('prog-t').textContent=S.draw?(sent===n?'¡Enlaces enviados a todos!':`${sent} de ${n} enviados`):'';
-  $('sends').innerHTML=S.draw?S.people.map((p,i)=>`<div class="send${S.sent[p.id]?' done':''}">${av(p.name,i,44)}<div><span class="nm">${esc(p.name)}</span><small>${S.sent[p.id]?'Enviado':'Pendiente'}</small></div><div class="acts"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(message(p))}" data-sent="${p.id}">WhatsApp</a><button class="ghost" data-copy="${p.id}">Copiar mensaje</button></div></div>`).join(''):'';
+  $('prog-t').textContent=S.draw?(track?(seenN===n?'¡Todos vieron a quién le regalan!':`${seenN} de ${n} ya lo vieron · ${sent} enviados`):(sent===n?'¡Enlaces enviados a todos!':`${sent} de ${n} enviados`)):'';
+  if(track&&S.draw)$('prog').style.width=(seenN/n*100)+'%';
+  $('sends').innerHTML=S.draw?S.people.map((p,i)=>`<div class="send${S.sent[p.id]?' done':''}">${av(p.name,i,44)}<div><span class="nm">${esc(p.name)}</span><small${seenOf(p)?' class="ok"':''}>${seenOf(p)?'✓ Ya lo vio':S.sent[p.id]?(track?'Enviado · todavía no lo abrió':'Enviado'):'Pendiente'}</small></div><div class="acts"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(message(p))}" data-sent="${p.id}">WhatsApp</a><button class="ghost" data-copy="${p.id}">Copiar mensaje</button></div></div>`).join(''):'';
   save();
 }
 
@@ -346,9 +356,9 @@ function draw(){
   if(new Set(names).size!==names.length){$('msg').textContent='Hay dos nombres iguales: añade una inicial para distinguirlos.';return false}
   const r=solve();
   if(!r){$('msg').textContent='Con estas parejas no hay forma de repartir. Quita alguna.';return false}
-  const codes={};
-  for(const [g,rc] of Object.entries(r)){const R=P(rc);codes[g]=encode({v:1,g:P(g).name,r:R.name,i:R.idea||'',b:S.budget||'',d:S.date||''})}
-  S.draw=codes;S.sent={};S.sample=false;$('msg').textContent='';render();view('send');return true;
+  const codes={};S.sid=rid(16);S.tok={};S.seen={};
+  for(const [g,rc] of Object.entries(r)){const R=P(rc);const k=rid(10);S.tok[g]=k;codes[g]=encode({v:1,g:P(g).name,r:R.name,i:R.idea||'',b:S.budget||'',d:S.date||'',s:S.sid,k})}
+  S.draw=codes;S.sent={};pollSeen();S.sample=false;$('msg').textContent='';render();view('send');return true;
 }
 
 const dlg=$('dlg');
@@ -389,7 +399,26 @@ function openGift(){
   $('o-info').hidden=false;
   $('b-open').hidden=true;$('o-res').hidden=false;
   requestAnimationFrame(()=>requestAnimationFrame(()=>$('gift').classList.add('open')));
+  markSeen(cur);
 }
+/* solo se guarda quién abrió su enlace (nunca a quién le toca) */
+function markSeen(c){
+  if(!FB||!c.s||!c.k||!/^[a-z0-9]+$/.test(c.s+c.k))return;
+  fetch(fbUrl(`sorteos/${c.s}/vistos/${c.k}`),{method:'PATCH',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({fields:{g:{stringValue:String(c.g).slice(0,40)},t:{timestampValue:new Date().toISOString()}}})}).catch(()=>{});
+}
+let pollT=null;
+async function pollSeen(){
+  clearTimeout(pollT);
+  if(!FB||!S.sid||!S.draw)return;
+  try{
+    const r=await fetch(fbUrl(`sorteos/${S.sid}/vistos`)+'&pageSize=300');
+    if(r.ok){const j=await r.json();const seen={};for(const d of j.documents||[])seen[d.name.split('/').pop()]=true;
+      if(JSON.stringify(seen)!==JSON.stringify(S.seen||{})){S.seen=seen;render()}}
+  }catch(e){}
+  pollT=setTimeout(pollSeen,document.hidden?60000:15000);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollSeen()});
 function showOrg(){$('v-open').hidden=true;$('v-org').hidden=false;cur=null}
 function route(){const h=location.hash.slice(1);if(/^r-[a-z2-7]+$/.test(h))showOpen(h);else showOrg()}
 
@@ -439,7 +468,7 @@ $('t-setup').addEventListener('click',()=>view('setup'));
 $('t-send').addEventListener('click',()=>view('send'));
 window.addEventListener('hashchange',route);
 
-function start(d){load(d);last=body();render();view(S.draw?'send':'setup');route();connect()}
+function start(d){load(d);last=body();render();view(S.draw?'send':'setup');route();connect();pollSeen()}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
