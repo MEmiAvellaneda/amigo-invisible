@@ -96,7 +96,11 @@ footer{color:var(--mute);font-size:14px;text-align:center;padding:24px 16px 40px
 <h2 id="o-title">Tu amigo invisible te espera</h2>
 <svg id="gift" viewBox="0 0 200 170" aria-hidden="true"><ellipse cx="100" cy="164" rx="80" ry="6" fill="#000" opacity=".2"/><rect x="30" y="70" width="140" height="92" rx="8" fill="#fff"/><rect x="100" y="70" width="70" height="92" rx="8" fill="#f1dcd4"/><rect x="89" y="70" width="22" height="92" fill="#f2b632"/>
 <g id="lid"><rect x="20" y="50" width="160" height="26" rx="6" fill="#fff"/><rect x="100" y="50" width="80" height="26" rx="6" fill="#f1dcd4"/><rect x="88" y="50" width="24" height="26" fill="#f2b632"/><path d="M100 50c-26-30-54-16-38-2 9 8 26 5 38 2zM100 50c26-30 54-16 38-2-9 8-26 5-38 2z" fill="#f2b632"/></g></svg>
-<button class="gold" id="b-open" style="font-size:19px;padding:14px 28px">Abrir mi regalo</button>
+<div id="o-ask" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+<button class="gold" id="b-open" style="font-size:19px;padding:14px 28px">Sí, abrir mi regalo</button>
+<button class="tab" id="b-notme" style="font-size:17px">No soy yo</button>
+</div>
+<p id="o-notme" hidden style="font-weight:800;background:rgba(0,0,0,.18);border-radius:18px;padding:14px 18px"></p>
 <div id="o-res" hidden style="display:grid;gap:14px;width:100%">
 <p style="font-weight:800">Te toca regalar a…</p>
 <div class="big" id="o-name"></div>
@@ -382,10 +386,11 @@ function showOpen(code){
   cur=code?decode(code):null;
   const ok=!!cur;
   $('o-bad').hidden=ok||!code;
-  $('b-open').hidden=!ok;$('gift').style.display=ok||!code?'':'none';
+  $('o-ask').hidden=!ok;$('o-notme').hidden=true;$('gift').style.display=ok||!code?'':'none';
+  if(ok){$('b-open').textContent=`Sí, soy ${cur.g}: abrir mi regalo`;$('b-notme').textContent=`No soy ${cur.g}`}
   $('f-code').hidden=ok;
-  $('o-hi').textContent=ok?`Hola, ${cur.g}`:'';
-  $('o-title').textContent=ok?'Tu amigo invisible te espera':'Descubre tu amigo invisible';
+  $('o-hi').textContent=ok?'Este regalo es para…':'';
+  $('o-title').textContent=ok?`¿Eres ${cur.g}?`:'Descubre tu amigo invisible';
   window.scrollTo(0,0);
 }
 function openGift(){
@@ -397,7 +402,7 @@ function openGift(){
   if(cur.d)info.push(`<p><b>Día del intercambio:</b> ${esc(fmtDate(cur.d))}</p>`);
   $('o-info').innerHTML=info.join('')||'<p>¡A buscar un buen regalo!</p>';
   $('o-info').hidden=false;
-  $('b-open').hidden=true;$('o-res').hidden=false;
+  $('o-ask').hidden=true;$('o-res').hidden=false;$('o-hi').textContent=`Hola, ${cur.g}`;$('o-title').textContent='Tu amigo invisible';
   requestAnimationFrame(()=>requestAnimationFrame(()=>$('gift').classList.add('open')));
   markSeen(cur);
 }
@@ -423,6 +428,9 @@ function showOrg(){$('v-open').hidden=true;$('v-org').hidden=false;cur=null}
 function route(){const h=location.hash.slice(1);if(/^r-[a-z2-7]+$/.test(h))showOpen(h);else showOrg()}
 
 $('b-open').addEventListener('click',openGift);
+$('b-notme').addEventListener('click',()=>{if(!cur)return;$('o-ask').hidden=true;$('gift').style.display='none';
+  $('o-title').textContent='¡Mejor no lo abras!';$('o-hi').textContent='';
+  const t=$('o-notme');t.textContent=`Este enlace es solo para ${cur.g}. Ciérralo sin abrir el regalo y pide al organizador tu propio enlace.`;t.hidden=false});
 $('f-code').addEventListener('submit',e=>{e.preventDefault();const c=$('i-code').value;if(!c.trim())return;showOpen(c);if(cur)openGift()});
 $('b-org').addEventListener('click',()=>{if(location.hash)history.replaceState(null,'',location.pathname+location.search);showOrg()});
 $('t-code').addEventListener('click',()=>showOpen(''));
